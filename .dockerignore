@@ -1,0 +1,76 @@
+# =============================================================================
+# .dockerignore — AuditRAG Docker 빌드 컨텍스트 제외 목록
+#
+# 현재 docker-compose.yml의 모든 서비스는 image: 지시어만 사용하며
+# build: 지시어가 없어 즉각적인 효과는 없다.
+# 향후 FastAPI 백엔드 등 커스텀 Dockerfile 추가 시 자동으로 적용된다.
+# =============================================================================
+
+
+# --- 버전 관리 ---
+.git/
+.gitignore
+
+
+# --- Python 가상환경 및 캐시 ---
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.py[cod]
+*.so
+.eggs/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+
+# --- AI 어시스턴트 설정 (SSH 경로, 내부 설정 포함) ---
+.claude/
+CLAUDE.md
+
+
+# --- 내부 비공개 문서 ---
+.private/
+
+
+# --- 대용량 데이터 디렉토리 (PDF 원본, 벡터 처리 결과물 등) ---
+data/raw_pdfs/
+data/collection/
+data/staging/
+data/processed/
+
+
+# --- 런타임 생성 파일 ---
+logs/
+data/ingest_log.json
+
+
+# --- 문서 (빌드에 불필요) ---
+docs/
+
+
+# --- PDF 파일 (저작권 및 용량 문제) ---
+*.pdf
+
+
+# --- 환경 변수 파일 ---
+*.env
+config/.env
+
+
+# --- OS 메타데이터 ---
+.DS_Store
+**/.DS_Store
+Thumbs.db
+
+
+# --- IDE 설정 ---
+.vscode/
+.idea/
+*.swp
+*.swo

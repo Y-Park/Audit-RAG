@@ -1,0 +1,35 @@
+# === RAG Orchestration ===
+langchain>=1.2.0
+langchain-openai>=1.1.0
+langchain-text-splitters>=1.1.0
+langgraph>=1.0.0
+
+# === Vector Database ===
+qdrant-client>=1.17.0,<2
+
+# === Document Processing ===
+# pypdf: pure Python, BSD-3, ARM64 호환 (아치 독립적 wheel)
+# pymupdf 대체: fitz C 바인딩 불필요, Korean CMap 텍스트 추출 지원
+pypdf>=4.0.0
+
+# OCR 선택적 의존성 (기본 비활성화):
+#   pip install pdf2image pytesseract Pillow
+#   sudo apt install poppler-utils tesseract-ocr tesseract-ocr-kor
+# pdf2image: MIT, poppler pdftoppm 래퍼 (pypdf는 pixmap 미지원)
+
+# === Backend API ===
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+
+# === Utilities ===
+requests>=2.32.0
+huggingface_hub[cli]>=0.36.0
+
+# === Document Collection ===
+pyyaml>=6.0
+beautifulsoup4>=4.12.0
+python-dotenv>=1.0.0
+
+# NOTE: vLLM is NOT installed via this file.
+# It is provided by the vllm/vllm-openai Docker image (see docker-compose.yml).
+# The models run as separate inference servers on ports 8000-8002.

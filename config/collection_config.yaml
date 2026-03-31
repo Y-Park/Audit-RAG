@@ -1,0 +1,217 @@
+# ============================================================
+# Financial RAG — 금융규제 문서 수집 설정 (collection_config.yaml)
+# ============================================================
+# 이 파일은 수집 대상 법령, API 인증, 스케줄, 저장 경로 등을 관리합니다.
+# DGX Spark 온프레미스 환경에서 배치 수집 작업의 단일 진실 원천(Single Source of Truth)입니다.
+
+# ──────────────────────────────────────────────────────────────
+# 1. 국가법령정보센터 Open API 설정
+# ──────────────────────────────────────────────────────────────
+law_api:
+  base_url: "http://www.law.go.kr/DRF"
+  # OC: 국가법령정보센터 가입 후 이메일 ID (@ 앞 부분)
+  # 발급: https://open.law.go.kr → 회원가입 → 이메일 ID가 곧 OC
+  oc: "${LAW_API_OC}"   # 환경변수로 관리 (보안)
+  default_type: "XML"    # XML | JSON | HTML
+  rate_limit:
+    requests_per_minute: 30
+    delay_between_requests_sec: 2.0
+  retry:
+    max_retries: 3
+    backoff_factor: 2.0
+
+# ──────────────────────────────────────────────────────────────
+# 2. 수집 대상 법령 목록 (5개 도메인)
+# ──────────────────────────────────────────────────────────────
+# source_type:
+#   law_api   — 국가법령정보센터 Open API (법률/시행령/시행규칙, target=law)
+#   fss_crawl — 국가법령정보센터 Open API 행정규칙 (감독규정/세칙/고시, target=admrul)
+#   manual    — 수동 다운로드 (국제기준 PDF 등)
+# 참고: fss_crawl은 금감원 사이트(JS 동적 렌더링)가 아닌 law.go.kr 행정규칙 API를 사용함
+
+domains:
+  # ── 도메인 1: 은행 건전성 ──
+  banking_soundness:
+    display_name: "은행 건전성"
+    laws:
+      - name: "은행법"
+        query: "은행법"
+        source_type: law_api
+        tier: law              # law | enforcement_decree | enforcement_rule
+      - name: "은행법 시행령"
+        query: "은행법시행령"
+        source_type: law_api
+        tier: enforcement_decree
+      - name: "은행업감독규정"
+        query: "은행업감독규정"
+        source_type: fss_crawl
+        tier: supervisory_regulation
+      - name: "은행업감독업무시행세칙"
+        query: "은행업감독업무시행세칙"
+        source_type: fss_crawl
+        tier: detailed_rule
+    notices:   # 관련 고시/지침 (fss_crawl)
+      - "금융기관 검사 및 제재에 관한 규정"
+
+  # ── 도메인 2: 자본시장 ──
+  capital_markets:
+    display_name: "자본시장"
+    laws:
+      - name: "자본시장과 금융투자업에 관한 법률"
+        query: "자본시장과금융투자업에관한법률"
+        source_type: law_api
+        tier: law
+      - name: "자본시장법 시행령"
+        query: "자본시장과금융투자업에관한법률시행령"
+        source_type: law_api
+        tier: enforcement_decree
+      - name: "금융투자업규정"
+        query: "금융투자업규정"
+        source_type: fss_crawl
+        tier: supervisory_regulation
+
+  # ── 도메인 3: 전자금융 ──
+  electronic_finance:
+    display_name: "전자금융"
+    laws:
+      - name: "전자금융거래법"
+        query: "전자금융거래법"
+        source_type: law_api
+        tier: law
+      - name: "전자금융거래법 시행령"
+        query: "전자금융거래법시행령"
+        source_type: law_api
+        tier: enforcement_decree
+      - name: "전자금융감독규정"
+        query: "전자금융감독규정"
+        source_type: fss_crawl
+        tier: supervisory_regulation
+      - name: "전자금융감독규정시행세칙"
+        query: "전자금융감독규정시행세칙"
+        source_type: fss_crawl
+        tier: detailed_rule
+    notices:
+      - "정보기술부문 보호업무 모범규준"
+
+  # ── 도메인 4: 회계기준 (K-IFRS) ──
+  accounting_standards:
+    display_name: "회계기준 (K-IFRS)"
+    laws:
+      - name: "주식회사 등의 외부감사에 관한 법률"
+        query: "주식회사등의외부감사에관한법률"
+        source_type: law_api
+        tier: law
+      - name: "외부감사법 시행령"
+        query: "주식회사등의외부감사에관한법률시행령"
+        source_type: law_api
+        tier: enforcement_decree
+    k_ifrs_standards:    # 한국회계기준원(KASB) — manual download
+      - { number: "1001", name: "재무제표 표시" }
+      - { number: "1007", name: "현금흐름표" }
+      - { number: "1008", name: "회계정책, 회계추정의 변경 및 오류" }
+      - { number: "1012", name: "법인세" }
+      - { number: "1016", name: "유형자산" }
+      - { number: "1019", name: "종업원급여" }
+      - { number: "1032", name: "금융상품: 표시" }
+      - { number: "1036", name: "자산손상" }
+      - { number: "1037", name: "충당부채, 우발부채 및 우발자산" }
+      - { number: "1109", name: "금융상품" }
+      - { number: "1115", name: "고객과의 계약에서 생기는 수익" }
+      - { number: "1116", name: "리스" }
+      - { number: "1117", name: "보험계약" }
+
+  # ── 도메인 5: 자금세탁방지 (AML/CFT) ──
+  aml_cft:
+    display_name: "자금세탁방지 (AML/CFT)"
+    laws:
+      - name: "특정 금융거래정보의 보고 및 이용 등에 관한 법률"
+        query: "특정금융거래정보의보고및이용등에관한법률"
+        source_type: law_api
+        tier: law
+      - name: "특정금융거래정보법 시행령"
+        query: "특정금융거래정보의보고및이용등에관한법률시행령"
+        source_type: law_api
+        tier: enforcement_decree
+      - name: "자금세탁방지 업무규정"
+        query: "자금세탁방지업무규정"
+        source_type: fss_crawl
+        tier: supervisory_regulation
+    notices:
+      - "고객확인제도 운영에 관한 지침"
+      - "의심거래 보고 기준"
+
+# ──────────────────────────────────────────────────────────────
+# 3. 국제기준 문서 (수동/반자동 다운로드)
+# ──────────────────────────────────────────────────────────────
+international_standards:
+  basel:
+    display_name: "바젤 기준"
+    source_url: "https://www.bis.org/bcbs/publ/"
+    documents:
+      - { id: "d424", name: "Basel III: Finalising post-crisis reforms (2017)" }
+      - { id: "d457", name: "Basel III Monitoring Report (latest)" }
+      - { id: "d328", name: "Minimum capital requirements for market risk" }
+      - { id: "d295", name: "Net Stable Funding Ratio" }
+      - { id: "bcbs238", name: "Basel III: The Liquidity Coverage Ratio and liquidity risk monitoring tools" }
+  fatf:
+    display_name: "FATF 권고"
+    source_url: "https://www.fatf-gafi.org/"
+    documents:
+      - { name: "FATF 40 Recommendations (2025 update)" }
+      - { name: "FATF Methodology for Assessing Compliance" }
+
+# ──────────────────────────────────────────────────────────────
+# 4. 저장 경로 설정
+# ──────────────────────────────────────────────────────────────
+paths:
+  project_root: "."  # 실행 위치 기준 상대 경로 (run.sh / run_collection.sh가 PROJECT_ROOT로 cd 후 실행)
+  collection:
+    law_api_raw: "data/collection/law_api/raw_xml"
+    law_api_json: "data/collection/law_api/raw_json"
+    law_api_parsed: "data/collection/law_api/parsed"
+    fss_raw: "data/collection/fss_crawl/raw_html"
+    fss_parsed: "data/collection/fss_crawl/parsed"
+    international_basel: "data/collection/international/basel"
+    international_kifrs: "data/collection/international/k_ifrs"
+    international_aml: "data/collection/international/aml_fatf"
+  staging:
+    text: "data/staging/text"
+    metadata: "data/staging/metadata"
+  processed:
+    chunks: "data/processed/chunks"
+    embeddings: "data/processed/embeddings"
+  archive: "data/archive"
+  logs: "logs"
+
+# ──────────────────────────────────────────────────────────────
+# 5. 배치 스케줄 설정
+# ──────────────────────────────────────────────────────────────
+batch:
+  # 법령 개정 감지 주기 (법률은 자주 안 바뀌므로 주 1회)
+  schedule:
+    law_update_check: "0 2 * * 0"      # 매주 일요일 02:00
+    fss_update_check: "0 3 * * 0"      # 매주 일요일 03:00
+    full_recollect: "0 1 1 */3 *"      # 분기 1회 (1일 01:00)
+  notification:
+    on_failure: true
+    on_new_amendment: true
+    log_retention_days: 90
+
+# ──────────────────────────────────────────────────────────────
+# 6. 문서 메타데이터 스키마
+# ──────────────────────────────────────────────────────────────
+metadata_schema:
+  required_fields:
+    - doc_id            # 고유 식별자
+    - domain            # 5개 도메인 중 하나
+    - title             # 법령/규정 명칭
+    - tier              # law | enforcement_decree | enforcement_rule | supervisory_regulation | detailed_rule | notice | international_standard | report
+    - source_type       # law_api | fss_crawl | manual
+    - source_url        # 원본 URL
+    - collected_at      # 수집 일시 (ISO 8601)
+    - version_date      # 법령 시행일/공포일
+  optional_fields:
+    - amendment_history # 개정 이력
+    - ministry          # 소관 부처
+    - mst_id            # 법령 마스터 번호 (law.go.kr)
+    - file_hash         # SHA256 해시 (변경 감지용)

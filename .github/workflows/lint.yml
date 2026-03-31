@@ -1,0 +1,24 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - name: Ruff lint
+        run: uvx ruff check scripts/
+      - name: Ruff format check
+        run: uvx ruff format --check scripts/
+      - name: Python syntax check
+        run: find scripts/ -name "*.py" | xargs python3 -m py_compile
